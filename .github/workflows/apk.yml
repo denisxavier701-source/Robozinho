@@ -1,0 +1,37 @@
+name: Compilar APK
+on: workflow_dispatch
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Montar o projeto
+        run: |
+          npm init -y
+          npm i @capacitor/core@6 @capacitor/android@6 @capacitor-community/text-to-speech@5 @mediapipe/hands@0.4.1675469240
+          npm i -D @capacitor/cli@6
+          mkdir -p www/mediapipe
+          cp index.html www/index.html
+          cp node_modules/@mediapipe/hands/hands* www/mediapipe/
+          cp node_modules/@mediapipe/hands/hand_landmark_lite.tflite www/mediapipe/
+          rm -f www/mediapipe/hands_solution_simd_wasm_bin.data
+          echo '{"appId":"com.denis.robozinho","appName":"Robozinho","webDir":"www","server":{"androidScheme":"https"}}' > capacitor.config.json
+          npx cap add android
+          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />#' android/app/src/main/AndroidManifest.xml
+          npx cap sync android
+      - name: Compilar
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Robozinho-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
